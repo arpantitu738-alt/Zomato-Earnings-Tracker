@@ -1,0 +1,104 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e53935">
+<title>Zomato Earnings Tracker</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f3f4f6;margin:0;color:#222}
+header{background:#e53935;color:white;padding:22px;text-align:center}
+main{padding:15px;max-width:550px;margin:auto}
+.card{background:white;padding:16px;border-radius:14px;margin:12px 0;box-shadow:0 2px 8px #ddd}
+.total{font-size:32px;font-weight:bold;color:#e53935}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;margin:10px 0 5px}
+input{width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;font-size:16px}
+button{padding:13px;border:0;border-radius:9px;background:#e53935;color:white;font-weight:bold;font-size:15px}
+.full{width:100%;margin-top:15px}
+.item{border-bottom:1px solid #ddd;padding:12px 0}
+small{color:#666}
+</style>
+</head>
+<body>
+<header>
+<h2>🍅 Zomato Earnings Tracker</h2>
+<p>তোমার প্রতিদিনের আয়ের হিসাব</p>
+</header>
+<main>
+<div class="card">
+<small>এই মাসের মোট আয়</small>
+<div class="total" id="month">₹0</div>
+</div>
+<div class="grid">
+<div class="card">আজকের আয়<h2 id="today">₹0</h2></div>
+<div class="card">আজকের অর্ডার<h2 id="ordersToday">0</h2></div>
+<div class="card">এই সপ্তাহের আয়<h2 id="week">₹0</h2></div>
+<div class="card">এই মাসের খরচ<h2 id="expenseMonth">₹0</h2></div>
+</div>
+<div class="card">
+<h3>আজকের হিসাব যোগ করো</h3>
+<label>তারিখ</label>
+<input type="date" id="date">
+<label>অর্ডার সংখ্যা</label>
+<input type="number" id="orders" min="0" value="0">
+<label>ডেলিভারি আয় (₹)</label>
+<input type="number" id="earning" min="0" value="0">
+<label>ইনসেনটিভ (₹)</label>
+<input type="number" id="incentive" min="0" value="0">
+<label>টিপস (₹)</label>
+<input type="number" id="tips" min="0" value="0">
+<label>পেট্রোল ও অন্যান্য খরচ (₹)</label>
+<input type="number" id="expense" min="0" value="0">
+<button class="full" onclick="addEntry()">হিসাব সেভ করো</button>
+</div>
+<div class="card">
+<h3>হিসাবের ইতিহাস</h3>
+<div id="history">এখনও কোনো হিসাব নেই।</div>
+<button class="full" onclick="backup()">CSV Backup ডাউনলোড</button>
+</div>
+</main>
+<script>
+const KEY="zomato_tracker_data";
+let data=JSON.parse(localStorage.getItem(KEY)||"[]");
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toLocaleDateString("en-CA");
+$("date").value=today();
+function money(n){return "₹"+Number(n||0).toLocaleString("en-IN")}
+function addEntry(){
+let earning=+$("earning").value;
+let incentive=+$("incentive").value;
+let tips=+$("tips").value;
+let expense=+$("expense").value;
+let date=$("date").value;
+if(!date){alert("তারিখ দাও");return}
+data.push({date,orders:+$("orders").value,earning,incentive,tips,expense,total:earning+incentive+tips-expense});
+localStorage.setItem(KEY,JSON.stringify(data));
+["orders","earning","incentive","tips","expense"].forEach(id=>$(id).value=0);
+render();alert("হিসাব সেভ হয়েছে!");
+}
+function render(){
+let t=today(),month=t.slice(0,7);
+let m=data.filter(x=>x.date.startsWith(month));
+let d=data.filter(x=>x.date===t);
+let start=new Date();start.setDate(start.getDate()-((start.getDay()+6)%7));start.setHours(0,0,0,0);
+let w=data.filter(x=>new Date(x.date+"T00:00:00")>=start);
+let sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+$("month").textContent=money(sum(m,"total"));
+$("today").textContent=money(sum(d,"total"));
+$("ordersToday").textContent=sum(d,"orders");
+$("week").textContent=money(sum(w,"total"));
+$("expenseMonth").textContent=money(sum(m,"expense"));
+$("history").innerHTML=data.length?data.slice().reverse().map((x,i)=>`<div class="item"><b>${x.date}</b><br>অর্ডার: ${x.orders}<br>মোট আয়: ${money(x.total)}<br><small>আয় ${money(x.earning)} · Incentive ${money(x.incentive)} · Tips ${money(x.tips)} · খরচ ${money(x.expense)}</small><br><button style="margin-top:8px;padding:7px" onclick="removeEntry(${data.length-1-i})">মুছুন</button></div>`).join(""):"এখনও কোনো হিসাব নেই।";
+}
+function removeEntry(i){if(confirm("এই হিসাব মুছবে?")){data.splice(i,1);localStorage.setItem(KEY,JSON.stringify(data));render()}}
+function backup(){
+let rows=[["Date","Orders","Earning","Incentive","Tips","Expense","Total"],...data.map(x=>[x.date,x.orders,x.earning,x.incentive,x.tips,x.expense,x.total])];
+let csv="\uFEFF"+rows.map(r=>r.join(",")).join("\n");
+let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="zomato-earnings.csv";a.click();URL.revokeObjectURL(a.href);
+}
+render();
+</script>
+</body>
+</html>
